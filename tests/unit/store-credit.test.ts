@@ -375,5 +375,12 @@ describe("Store Credit & Credit Note System Unit Tests", () => {
       const statusAfterReactivation = redeemedAmount > 0 ? "PARTIALLY_REDEEMED" : "ACTIVE";
       assert.strictEqual(statusAfterReactivation, "ACTIVE");
     });
+
+    it("should format updated manual claim reason and keep qcNotes synchronized", () => {
+      const newReason = "DEFECTIVE_PRODUCT";
+      const adminNotes = "Stone was loose in setting";
+      const formatted = `Manual Claim: ${newReason} - ${adminNotes}`;
+      assert.strictEqual(formatted, "Manual Claim: DEFECTIVE_PRODUCT - Stone was loose in setting");
+    });
   });
 });

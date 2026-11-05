@@ -8,6 +8,7 @@ import {
   cancelCreditNote,
   revertCreditNote,
   reactivateCreditNote,
+  updateCreditNoteAdmin,
   issueManualCreditNote,
   lookupOrderForCreditNote,
 } from "./credit.service.js";
@@ -321,6 +322,46 @@ export async function getOrderForCreditNote(
     res.json({
       success: true,
       data: order,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * Admin: Update credit note details (issue reason, qc notes, admin notes, status).
+ */
+export async function updateCreditNoteAdminHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const adminId = (req as any).adminId;
+    if (!adminId) throw new AppError(401, "Admin unauthorized");
+
+    const id = req.params.id as string;
+    const { issueReason, qcNotes, adminNotes, status } = req.body as {
+      issueReason?: string;
+      qcNotes?: string;
+      adminNotes?: string;
+      status?: string;
+    };
+
+    const result = await updateCreditNoteAdmin({
+      creditNoteId: id,
+      issueReason,
+      qcNotes,
+      adminNotes,
+      status,
+      adminId,
+    });
+
+    res.json({
+      success: true,
+      message: "Credit note updated successfully",
+      creditNote: result.creditNote,
+      storeCredit: result.storeCredit,
     });
   } catch (err) {
     next(err);

@@ -1381,3 +1381,89 @@ export async function getCustomerStoreCredits(customerId: string) {
     transactions,
   };
 }
+
+/**
+ * Admin updates credit note metadata (issueReason / claim type, qcNotes, adminNotes, or status).
+ * Keeps qcNotes in sync and records an immutable audit ledger entry.
+ */
+export async function updateCreditNoteAdmin(args: {
+  creditNoteId: string;
+  issueReason?: string;
+  qcNotes?: string;
+  adminNotes?: string;
+  status?: string;
+  adminId: string;
+}): Promise<any> {
+  const { creditNoteId, issueReason, qcNotes, adminNotes, status, adminId } = args;
+  const creditNote = await CreditNote.findById(creditNoteId);
+  if (!creditNote) throw new AppError(404, "Credit Note not found");
+
+  const prevStatus = creditNote.status;
+
+  if (issueReason !== undefined) {
+    creditNote.issueReason = issueReason.trim();
+  }
+  if (qcNotes !== undefined) {
+    creditNote.qcNotes = qcNotes.trim();
+  } else if (issueReason !== undefined) {
+    // Keep qcNotes in sync with new reason if qcNotes wasn't explicitly supplied
+    creditNote.qcNotes = `Manual Claim: ${issueReason.trim()}${adminNotes ? ` - ${adminNotes.trim()}` : ""}`;
+  }
+  if (adminNotes !== undefined) {
+    creditNote.adminNotes = adminNotes.trim();
+  }
+
+  // Handle status update if provided
+  if (status && status !== creditNote.status) {
+    if (status === "CANCELLED" && creditNote.status !== "CANCELLED") {
+      return cancelCreditNote({
+        creditNoteId,
+        reason: adminNotes || `Status updated to CANCELLED by Admin (previously: ${prevStatus})`,
+        adminId,
+      });
+    } else if (
+      creditNote.status === "CANCELLED" &&
+      (status === "ACTIVE" || status === "PARTIALLY_REDEEMED")
+    ) {
+      return reactivateCreditNote({
+        creditNoteId,
+        reason: adminNotes || `Status reactivated to ${status} by Admin`,
+        adminId,
+      });
+    } else if (["ACTIVE", "PARTIALLY_REDEEMED", "EXHAUSTED", "EXPIRED"].includes(status)) {
+      creditNote.status = status as any;
+      const storeCredit = await StoreCredit.findOne({ creditNoteId: creditNote._id });
+      if (storeCredit) {
+        storeCredit.status = status as any;
+        await storeCredit.save();
+      }
+    }
+  }
+
+  await creditNote.save();
+
+  // Record an immutable transaction entry in the financial ledger for the update audit trail
+  const storeCredit = await StoreCredit.findOne({ creditNoteId: creditNote._id });
+  if (storeCredit) {
+    await StoreCreditTransaction.create([
+      {
+        storeCreditId: storeCredit._id,
+        creditNoteId: creditNote._id,
+        customerId: creditNote.customerId,
+        transactionType: creditNote.status === "CANCELLED" ? "CREDIT_CANCELLED" : "CREDIT_ISSUED",
+        amount: 0,
+        balanceBefore: storeCredit.availableBalance,
+        balanceAfter: storeCredit.availableBalance,
+        transactionDate: new Date(),
+        description: `Credit Note updated by Admin: Reason: ${creditNote.issueReason || "N/A"}${creditNote.qcNotes ? ` | Notes: ${creditNote.qcNotes}` : ""}`,
+        performedBy: {
+          id: new mongoose.Types.ObjectId(adminId),
+          role: "ADMIN",
+          name: "Admin",
+        },
+      },
+    ]);
+  }
+
+  return { creditNote, storeCredit };
+}

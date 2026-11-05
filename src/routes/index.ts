@@ -346,6 +346,12 @@ router.get(
   requirePermission("orders:read"),
   creditController.getCreditNoteDetailsAdminHandler
 );
+router.patch(
+  "/admin/credit-notes/:id",
+  authenticateAdmin,
+  requirePermission("orders:write"),
+  creditController.updateCreditNoteAdminHandler
+);
 router.get(
   "/admin/credit-notes/:id/pdf",
   authenticateAdmin,
