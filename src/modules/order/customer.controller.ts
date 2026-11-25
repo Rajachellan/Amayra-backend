@@ -56,11 +56,19 @@ export async function postCheckout(req: Request, res: Response, next: NextFuncti
       couponCode?: string;
       paymentMethod?: string;
       storeCreditCodes?: string[];
+      gaClientId?: string;
     };
     if (!body.items?.length || !body.shippingAddress)
       throw new AppError(400, "items and shippingAddress required");
 
     const cid = customerId;
+
+    const { extractGaClientId } = await import("../analytics/ga4.service.js");
+    const gaClientId =
+      extractGaClientId(body.gaClientId) ||
+      extractGaClientId(req.headers["x-ga-client-id"] as string) ||
+      extractGaClientId(req.cookies?._ga) ||
+      extractGaClientId(req.headers.cookie);
 
     const draft = await buildOrderDraft(
       new mongoose.Types.ObjectId(cid),
@@ -103,6 +111,7 @@ export async function postCheckout(req: Request, res: Response, next: NextFuncti
         orderId: targetOrderId,
         storeCreditAmount,
         storeCreditsUsed,
+        gaClientId,
       });
 
       res.status(201).json({
@@ -130,6 +139,7 @@ export async function postCheckout(req: Request, res: Response, next: NextFuncti
         orderId: targetOrderId,
         storeCreditAmount,
         storeCreditsUsed,
+        gaClientId,
       });
 
       res.status(201).json({
@@ -186,6 +196,7 @@ export async function postCheckout(req: Request, res: Response, next: NextFuncti
       orderId: targetOrderId,
       storeCreditAmount,
       storeCreditsUsed,
+      gaClientId,
     });
 
     res.status(201).json({
@@ -248,6 +259,19 @@ export async function postVerifyPayment(
     const orderDoc = await Order.findById(paymentDoc.order);
     if (!orderDoc || orderDoc.customer?.toString() !== customerId) {
       throw new AppError(403, "Order does not belong to you");
+    }
+
+    // Preserve client identifier if provided during verification and not already set
+    const { extractGaClientId } = await import("../analytics/ga4.service.js");
+    const clientVerifyGaId =
+      extractGaClientId((req.body as any)?.gaClientId) ||
+      extractGaClientId(req.headers["x-ga-client-id"] as string) ||
+      extractGaClientId(req.cookies?._ga) ||
+      extractGaClientId(req.headers.cookie);
+
+    if (clientVerifyGaId && !orderDoc.gaClientId) {
+      orderDoc.gaClientId = clientVerifyGaId;
+      await orderDoc.save();
     }
 
     await markOrderPaid({

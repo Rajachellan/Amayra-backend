@@ -6,4 +6,5 @@ export { corsOptions } from "./cors.js";
 export { cloudflareConfig, isR2Configured } from "./cloudflare.js";
 export { razorpayConfig, isRazorpayConfigured } from "./razorpay.js";
 export { shiprocketConfig, isShiprocketConfigured } from "./shiprocket.js";
+export { ga4Config, isGa4Configured } from "./ga4.js";
 export { initSocketIO, getIO, emitToAdmins } from "./socket.js";

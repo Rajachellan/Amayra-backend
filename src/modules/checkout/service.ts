@@ -198,6 +198,7 @@ export async function createPendingOrderFromDraft(args: {
     code: string;
     amount: number;
   }>;
+  gaClientId?: string;
 }) {
   const cid = new mongoose.Types.ObjectId(args.customerId);
   const d = args.draft;
@@ -210,6 +211,7 @@ export async function createPendingOrderFromDraft(args: {
     const orderDocData: any = {
       orderNumber: d.orderNumber,
       customer: cid,
+      gaClientId: args.gaClientId,
       items: d.items,
       shippingAddress: {
         fullName: args.shippingAddress.fullName.trim(),
@@ -325,6 +327,7 @@ export async function createCodOrderFromDraft(args: {
     code: string;
     amount: number;
   }>;
+  gaClientId?: string;
 }) {
   const cid = new mongoose.Types.ObjectId(args.customerId);
   const d = args.draft;
@@ -337,6 +340,7 @@ export async function createCodOrderFromDraft(args: {
     const orderDocData: any = {
       orderNumber: d.orderNumber,
       customer: cid,
+      gaClientId: args.gaClientId,
       items: d.items,
       shippingAddress: {
         fullName: args.shippingAddress.fullName.trim(),
@@ -432,6 +436,7 @@ export async function createStoreCreditOrderFromDraft(args: {
     code: string;
     amount: number;
   }>;
+  gaClientId?: string;
 }) {
   const cid = new mongoose.Types.ObjectId(args.customerId);
   const d = args.draft;
@@ -442,6 +447,7 @@ export async function createStoreCreditOrderFromDraft(args: {
     const orderDocData: any = {
       orderNumber: d.orderNumber,
       customer: cid,
+      gaClientId: args.gaClientId,
       items: d.items,
       shippingAddress: {
         fullName: args.shippingAddress.fullName.trim(),

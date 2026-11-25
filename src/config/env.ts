@@ -44,6 +44,8 @@ const envSchema = z
     SHIPROCKET_WEBHOOK_TOKEN: z.string().optional(),
     GOOGLE_CLIENT_ID: z.string().optional(),
     GOOGLE_CLIENT_SECRET: z.string().optional(),
+    GA4_MEASUREMENT_ID: z.string().optional(),
+    GA4_API_SECRET: z.string().optional(),
     LOG_LEVEL: z.enum(["debug", "info", "warn", "error", "fatal", "trace"]).default("info"),
     RATE_LIMIT_WINDOW_MS: z.coerce
       .number()

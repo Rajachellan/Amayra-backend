@@ -258,9 +258,31 @@ const orderSchema = new Schema(
     },
     payment: { type: Schema.Types.ObjectId, ref: "Payment", default: null },
     shiprocket: { type: shiprocketPackageSchema, default: undefined },
+
+    // Google Analytics 4 (GA4) Tracking Fields
+    ga4PurchaseStatus: {
+      type: String,
+      enum: [
+        "NOT_SENT",
+        "SENDING",
+        "SENT",
+        "FAILED",
+        "SKIPPED_NO_CLIENT_ID",
+        "SKIPPED_NOT_CONFIGURED",
+      ],
+      default: "NOT_SENT",
+      index: true,
+    },
+    ga4PurchaseEventId: { type: String },
+    ga4PurchaseSentAt: { type: Date },
+    ga4PurchaseAttempts: { type: Number, default: 0 },
+    ga4PurchaseError: { type: String },
+    gaClientId: { type: String, trim: true },
   },
   { timestamps: true }
 );
+
+orderSchema.index({ ga4PurchaseStatus: 1, paymentStatus: 1 });
 
 // Mongoose Pre-save Hook for Backward Compatibility and Field Synchronization
 orderSchema.pre("save", function (next) {

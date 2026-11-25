@@ -96,6 +96,18 @@ export async function processPrepaidPaymentCapture(args: {
       },
     });
 
+    // 5. Trigger GA4 purchase tracking (idempotent, server-side Measurement Protocol)
+    const { trackGa4PurchaseForOrder } = await import("../analytics/ga4.service.js");
+    void trackGa4PurchaseForOrder({
+      orderId: order._id,
+      source: "RAZORPAY_CAPTURE",
+    }).catch((gaErr) => {
+      // Failure to track must never disrupt the captured payment flow
+      import("../../config/logger.js").then(({ logger }) => {
+        logger.error({ err: gaErr, orderId: order._id }, "Error triggering GA4 purchase tracking");
+      });
+    });
+
     return { alreadyDone: false };
   } catch (err) {
     await session.abortTransaction();
