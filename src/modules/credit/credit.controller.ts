@@ -130,8 +130,13 @@ export async function resendCreditNoteEmailHandler(
     const creditNote = await CreditNote.findById(id);
     if (!creditNote) throw new AppError(404, "Credit Note not found");
 
+    const recipientEmail = creditNote.customerEmail?.trim();
+    if (!recipientEmail) {
+      throw new AppError(400, "No customer email address on file for this Credit Note");
+    }
+
     await sendEmail({
-      to: creditNote.customerEmail,
+      to: recipientEmail,
       subject: `[Re-sent] Your Credit Note & Store Credit (${creditNote.creditNoteNumber}) – Mairii Jewels`,
       html: buildCreditNoteIssuedEmail({
         customerName: creditNote.customerName,
@@ -261,7 +266,7 @@ export async function postIssueManualCreditNote(
 ): Promise<void> {
   try {
     const adminId = (req as any).adminId;
-    const adminName = (req as any).adminName || "Admin";
+    const adminName = (req as any).adminName || (req as any).adminEmail || "Admin";
     if (!adminId) throw new AppError(401, "Admin unauthorized");
 
     const { orderId, selectedItems, amount, issueReason, adminNotes } = req.body as {
