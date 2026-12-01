@@ -1,6 +1,10 @@
 import mongoose from "mongoose";
 import { Product } from "../../models/Product.js";
 import { Coupon } from "../coupon/coupon.model.js";
+import {
+  getSingleCouponUsageMetrics,
+  evaluateCouponUsageLimits,
+} from "../coupon/coupon.service.js";
 import { PromotionalBanner } from "../banner/promotional.model.js";
 import { getOrCreatePricingSettings } from "./pricing.model.js";
 import { AppError } from "../../utils/AppError.js";
@@ -193,9 +197,31 @@ export async function calculateCartPricing(args: {
           throw new AppError(400, `Coupon ${code} has expired`);
         }
       }
-      // Validate usage limit
-      if (couponDoc.usageLimit != null && couponDoc.timesUsed >= couponDoc.usageLimit) {
-        throw new AppError(400, `Coupon ${code} usage limit reached`);
+      // Validate usage limits (total uses, max unique people, per-user limit)
+      const hasUsageLimit = couponDoc.usageLimit != null && couponDoc.usageLimit > 0;
+      const hasMaxUsers = (couponDoc as any).maxUsers != null && (couponDoc as any).maxUsers > 0;
+      const hasPerUserLimit = couponDoc.perUserLimit != null && couponDoc.perUserLimit > 0;
+
+      if (hasUsageLimit || hasMaxUsers || hasPerUserLimit) {
+        const metrics = await getSingleCouponUsageMetrics({
+          code: couponDoc.code,
+          userId: args.userId,
+        });
+        const limitErr = evaluateCouponUsageLimits({
+          code,
+          usageLimit: couponDoc.usageLimit,
+          maxUsers: (couponDoc as any).maxUsers ?? null,
+          perUserLimit: couponDoc.perUserLimit,
+          timesUsed: couponDoc.timesUsed || 0,
+          totalOrderUses: metrics.totalOrderUses,
+          uniqueUsersCount: metrics.uniqueUsersCount,
+          userUsesCount: metrics.userUsesCount,
+          hasUserUsedBefore: metrics.hasUserUsedBefore,
+          hasUserId: Boolean(args.userId),
+        });
+        if (limitErr) {
+          throw new AppError(400, limitErr);
+        }
       }
       // Validate minimum cart value
       if (couponDoc.minCartValue && subtotal < couponDoc.minCartValue) {

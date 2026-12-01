@@ -1,8 +1,16 @@
 import type { Request, Response, NextFunction } from "express";
 import { Coupon } from "./coupon.model.js";
+import { getCouponUsageStatsMap, getCouponUsageDetails } from "./coupon.service.js";
 import { AppError } from "../../utils/AppError.js";
 import { logAdminAction } from "../audit/audit.service.js";
 import { calculateCartPricing } from "../pricing/pricing.service.js";
+
+function parseOptionalPositiveInt(val: unknown): number | null {
+  if (val === undefined || val === null || val === "") return null;
+  const num = Number(val);
+  if (!Number.isFinite(num) || num <= 0) return null;
+  return Math.floor(num);
+}
 
 export async function listCouponsAdmin(
   _req: Request,
@@ -11,7 +19,37 @@ export async function listCouponsAdmin(
 ): Promise<void> {
   try {
     const list = await Coupon.find().sort({ createdAt: -1 }).lean();
-    res.json(list);
+    const statsMap = await getCouponUsageStatsMap(list.map((c) => c.code));
+
+    const enriched = list.map((c) => {
+      const stats = statsMap.get(c.code.trim().toUpperCase());
+      const actualUses = stats?.totalUses ?? 0;
+      return {
+        ...c,
+        maxUsers: (c as any).maxUsers ?? null,
+        timesUsed: Math.max(c.timesUsed || 0, actualUses),
+        uniqueUsersCount: stats?.uniqueUsersCount ?? 0,
+        totalDiscountGiven: stats?.totalDiscountGiven ?? 0,
+      };
+    });
+
+    res.json(enriched);
+  } catch (e) {
+    next(e);
+  }
+}
+
+export async function getCouponUsageAdmin(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const coupon = await Coupon.findById(req.params.id);
+    if (!coupon) throw new AppError(404, "Coupon not found");
+
+    const details = await getCouponUsageDetails(coupon);
+    res.json(details);
   } catch (e) {
     next(e);
   }
@@ -33,13 +71,26 @@ export async function listPublicCoupons(
     })
       .sort({ createdAt: -1 })
       .select(
-        "code title description discountType discountValue minCartValue maxDiscount usageLimit timesUsed"
+        "code title description discountType discountValue minCartValue maxDiscount usageLimit maxUsers perUserLimit timesUsed"
       )
       .lean();
 
-    const activeCoupons = list.filter(
-      (c) => c.usageLimit == null || (c.timesUsed ?? 0) < c.usageLimit
-    );
+    const statsMap = await getCouponUsageStatsMap(list.map((c) => c.code));
+
+    const activeCoupons = list.filter((c) => {
+      const stats = statsMap.get(c.code.trim().toUpperCase());
+      const effectiveUses = Math.max(c.timesUsed ?? 0, stats?.totalUses ?? 0);
+      const uniqueUsers = stats?.uniqueUsersCount ?? 0;
+      const maxUsers = (c as any).maxUsers ?? null;
+
+      if (c.usageLimit != null && c.usageLimit > 0 && effectiveUses >= c.usageLimit) {
+        return false;
+      }
+      if (maxUsers != null && maxUsers > 0 && uniqueUsers >= maxUsers) {
+        return false;
+      }
+      return true;
+    });
     res.json(activeCoupons);
   } catch (e) {
     next(e);
@@ -102,8 +153,9 @@ export async function createCouponAdmin(
       maxDiscount: body.maxDiscount ? Number(body.maxDiscount) : null,
       startDate,
       endDate,
-      usageLimit: body.usageLimit ? Number(body.usageLimit) : null,
-      perUserLimit: body.perUserLimit ? Number(body.perUserLimit) : null,
+      usageLimit: parseOptionalPositiveInt(body.usageLimit),
+      maxUsers: parseOptionalPositiveInt(body.maxUsers),
+      perUserLimit: parseOptionalPositiveInt(body.perUserLimit),
       active: body.active ?? true,
     });
 
@@ -191,9 +243,11 @@ export async function updateCouponAdmin(
     if (body.maxDiscount !== undefined)
       coupon.maxDiscount = body.maxDiscount ? Number(body.maxDiscount) : null;
     if (body.usageLimit !== undefined)
-      coupon.usageLimit = body.usageLimit ? Number(body.usageLimit) : null;
+      coupon.usageLimit = parseOptionalPositiveInt(body.usageLimit);
+    if (body.maxUsers !== undefined)
+      (coupon as any).maxUsers = parseOptionalPositiveInt(body.maxUsers);
     if (body.perUserLimit !== undefined)
-      coupon.perUserLimit = body.perUserLimit ? Number(body.perUserLimit) : null;
+      coupon.perUserLimit = parseOptionalPositiveInt(body.perUserLimit);
     if (body.active !== undefined) coupon.active = Boolean(body.active);
 
     await coupon.save();
@@ -248,9 +302,12 @@ export async function validateCoupon(
     if (!couponCode?.trim()) throw new AppError(400, "Coupon code is required");
     if (!cartItems?.length) throw new AppError(400, "Cart is empty");
 
+    const customerId = (req as Request & { customerId?: string }).customerId;
+
     const pricing = await calculateCartPricing({
       items: cartItems,
       couponCode: couponCode.trim(),
+      userId: customerId,
     });
 
     if (!pricing.appliedCoupon) {

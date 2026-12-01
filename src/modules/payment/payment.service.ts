@@ -91,6 +91,12 @@ export async function processPrepaidPaymentCapture(args: {
         await commitStoreCreditReservations({ orderId: order._id, session });
       }
 
+      // Record coupon redemption count atomically within the same transaction
+      if (order.couponCode) {
+        const { recordCouponRedemption } = await import("../coupon/coupon.service.js");
+        await recordCouponRedemption({ couponCode: order.couponCode, session });
+      }
+
       await session.commitTransaction();
       session.endSession();
 

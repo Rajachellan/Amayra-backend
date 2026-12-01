@@ -495,7 +495,7 @@ router.get("/admin/audit-logs", authenticateAdmin, auditController.getAuditLogsA
 
 // --- PRICING ENGINE & SLABS ---
 router.get("/pricing-settings", pricingController.getPublicPricingSettings);
-router.post("/cart/calculate", pricingController.calculateCart);
+router.post("/cart/calculate", optionalAuthenticateCustomer, pricingController.calculateCart);
 router.post("/cart/validate-batch", productController.validateCartBatch);
 router.post("/cart/validate", productController.validateCartBatch);
 router.get("/admin/pricing-settings", authenticateAdmin, pricingController.getPricingSettingsAdmin);
@@ -509,9 +509,10 @@ router.put(
 // --- COUPONS ---
 router.get("/coupons/public", couponController.listPublicCoupons);
 router.get("/coupons", couponController.listPublicCoupons);
-router.post("/coupons/validate", couponController.validateCoupon);
-router.post("/cart/validate-coupon", couponController.validateCoupon);
+router.post("/coupons/validate", optionalAuthenticateCustomer, couponController.validateCoupon);
+router.post("/cart/validate-coupon", optionalAuthenticateCustomer, couponController.validateCoupon);
 router.get("/admin/coupons", authenticateAdmin, couponController.listCouponsAdmin);
+router.get("/admin/coupons/:id/usage", authenticateAdmin, couponController.getCouponUsageAdmin);
 router.post(
   "/admin/coupons",
   authenticateAdmin,

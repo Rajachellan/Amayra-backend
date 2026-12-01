@@ -283,6 +283,7 @@ const orderSchema = new Schema(
 );
 
 orderSchema.index({ ga4PurchaseStatus: 1, paymentStatus: 1 });
+orderSchema.index({ couponCode: 1, customer: 1 });
 
 // Mongoose Pre-save Hook for Backward Compatibility and Field Synchronization
 orderSchema.pre("save", function (next) {

@@ -399,6 +399,12 @@ export async function createCodOrderFromDraft(args: {
       await commitStoreCreditReservations({ orderId: createdOrder._id, session });
     }
 
+    // Record coupon redemption count atomically within the same session
+    if (createdOrder.couponCode) {
+      const { recordCouponRedemption } = await import("../coupon/coupon.service.js");
+      await recordCouponRedemption({ couponCode: createdOrder.couponCode, session });
+    }
+
     await session.commitTransaction();
     session.endSession();
 
@@ -502,6 +508,12 @@ export async function createStoreCreditOrderFromDraft(args: {
     // Commit reserved store credit within the session
     const { commitStoreCreditReservations } = await import("../credit/credit.service.js");
     await commitStoreCreditReservations({ orderId: createdOrder._id, session });
+
+    // Record coupon redemption count atomically within the same session
+    if (createdOrder.couponCode) {
+      const { recordCouponRedemption } = await import("../coupon/coupon.service.js");
+      await recordCouponRedemption({ couponCode: createdOrder.couponCode, session });
+    }
 
     await session.commitTransaction();
     session.endSession();

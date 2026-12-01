@@ -12,6 +12,7 @@ const couponSchema = new Schema(
     startDate: { type: Date, default: null },
     endDate: { type: Date, default: null },
     usageLimit: { type: Number, default: null }, // Total times this coupon can be used overall
+    maxUsers: { type: Number, default: null }, // Maximum number of unique people (customers) who can use this coupon
     perUserLimit: { type: Number, default: null }, // Times a single user can use it
     timesUsed: { type: Number, default: 0 },
     applicableProducts: [{ type: Schema.Types.ObjectId, ref: "Product" }],
