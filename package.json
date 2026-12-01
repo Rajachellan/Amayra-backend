@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
-    "typecheck": "tsc --noEmit && tsc -p tests/tsconfig.json --noEmit",
+    "typecheck": "node --max-old-space-size=4096 ./node_modules/typescript/bin/tsc --noEmit && node --max-old-space-size=4096 ./node_modules/typescript/bin/tsc -p tests/tsconfig.json --noEmit",
     "start": "node dist/server.js",
     "seed": "node dist/seed/seed.js",
     "seed:dev": "tsx src/seed/seed.ts",
